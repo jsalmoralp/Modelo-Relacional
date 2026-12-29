@@ -1,0 +1,2184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TETRAEDRO K4 · RAPSINCORTE 60</title>
+  <style>
+    /* =====================================================================
+       VARIABLES Y ESTÉTICA TÉCNICA / ARQUITECTÓNICA (HUD ANALÍTICO)
+       ===================================================================== */
+    :root {
+      --bg-base: #0a0e14;
+      --bg-panel: #111822;
+      --bg-panel-elev: #16202e;
+      --border-subtle: #223044;
+      --border-strong: #334a68;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-v1: #f59e0b;
+      --accent-v2: #ef4444;
+      --accent-v3: #38bdf8;
+      --accent-v4: #10b981;
+      --accent-cara-c: #c026d3;
+      --accent-hud: #38bdf8;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Layout principal: 2 columnas en escritorio, apilable en móvil */
+    .app-shell {
+      display: flex;
+      width: 100%;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* =====================================================================
+       ÁREA PRINCIPAL 3D (IZQUIERDA, ~68%)
+       ===================================================================== */
+    .viewport-pane {
+      position: relative;
+      flex: 1 1 68%;
+      min-width: 0;
+      height: 100%;
+      background:
+        radial-gradient(circle at 50% 44%, #131c2b 0%, #0b1018 52%, #06090d 100%);
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Retícula arquitectónica sutil de fondo */
+    .viewport-pane::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.03) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    canvas#scene {
+      position: relative;
+      display: block;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    canvas#scene.is-dragging {
+      cursor: grabbing;
+    }
+
+    canvas#scene.is-hovering {
+      cursor: pointer;
+    }
+
+    /* Cabecera mínima superpuesta */
+    .hud-header {
+      position: absolute;
+      top: 16px;
+      left: 20px;
+      right: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .hud-title-block {
+      background: rgba(10, 14, 20, 0.72);
+      border: 1px solid rgba(34, 48, 68, 0.9);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      padding: 10px 14px;
+      border-radius: 10px;
+      pointer-events: auto;
+    }
+
+    .hud-title {
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hud-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-hud);
+      box-shadow: 0 0 10px var(--accent-hud);
+    }
+
+    .hud-subtitle {
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+      margin-top: 3px;
+      font-family: var(--font-mono);
+    }
+
+    .hud-hint {
+      background: rgba(10, 14, 20, 0.68);
+      border: 1px solid rgba(34, 48, 68, 0.8);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 0.72rem;
+      font-family: var(--font-mono);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    /* Banner contextual cuando se activa Vista 2D: Cara C */
+    .blindspot-banner {
+      position: absolute;
+      top: 86px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 6;
+      background: rgba(192, 38, 211, 0.16);
+      border: 1px solid rgba(217, 70, 239, 0.65);
+      color: #f5d0fe;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 0 24px rgba(192, 38, 211, 0.25);
+      pointer-events: none;
+      text-align: center;
+      max-width: calc(100% - 32px);
+    }
+
+    .blindspot-banner.visible {
+      display: inline-flex;
+      animation: fadeInDown 0.28s ease-out;
+    }
+
+    @keyframes fadeInDown {
+      from { opacity: 0; transform: translate(-50%, -8px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+
+    /* Tooltip flotante de hover */
+    .canvas-tooltip {
+      position: absolute;
+      z-index: 10;
+      pointer-events: none;
+      background: rgba(11, 16, 24, 0.94);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.75rem;
+      color: var(--text-primary);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      display: none;
+      max-width: 240px;
+    }
+
+    .canvas-tooltip .tt-code {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.72rem;
+      margin-right: 6px;
+    }
+
+    /* Barra flotante inferior de controles compactos */
+    .controls-bar {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 6;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: rgba(17, 24, 34, 0.88);
+      border: 1px solid var(--border-subtle);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      padding: 8px 12px;
+      border-radius: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+      max-width: calc(100% - 24px);
+    }
+
+    .ctrl-btn {
+      appearance: none;
+      background: var(--bg-panel-elev);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.74rem;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .ctrl-btn:hover {
+      background: #1d2a3d;
+      border-color: var(--border-strong);
+    }
+
+    .ctrl-btn.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.7);
+      color: #e0f2fe;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.2);
+    }
+
+    .ctrl-btn.active-magenta {
+      background: rgba(192, 38, 211, 0.22);
+      border-color: rgba(217, 70, 239, 0.8);
+      color: #f5d0fe;
+      box-shadow: 0 0 14px rgba(192, 38, 211, 0.28);
+    }
+
+    .ctrl-divider {
+      width: 1px;
+      height: 20px;
+      background: var(--border-subtle);
+    }
+
+    .slider-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.7rem;
+      font-family: var(--font-mono);
+      color: var(--text-secondary);
+      padding: 0 4px;
+    }
+
+    .slider-group input[type="range"] {
+      width: 68px;
+      accent-color: var(--accent-hud);
+      cursor: pointer;
+    }
+
+    .zoom-pair {
+      display: inline-flex;
+      gap: 4px;
+    }
+
+    .zoom-pair .ctrl-btn {
+      padding: 5px 8px;
+      font-size: 0.8rem;
+    }
+
+    /* =====================================================================
+       PANEL INSPECTOR (DERECHA, ~32%, MIN 320px)
+       ===================================================================== */
+    .inspector-pane {
+      flex: 0 0 32%;
+      min-width: 320px;
+      max-width: 480px;
+      height: 100%;
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 8;
+    }
+
+    .inspector-nav {
+      padding: 14px 16px 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: #0e151f;
+    }
+
+    .nav-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .tab-btn {
+      appearance: none;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      border-radius: 8px;
+      padding: 7px 6px;
+      font-size: 0.72rem;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+
+    .tab-btn.active {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.65);
+      color: #e0f2fe;
+    }
+
+    .quick-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip-btn {
+      appearance: none;
+      background: var(--bg-panel-elev);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 0.72rem;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .chip-btn:hover {
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+      background: #1d2a3d;
+    }
+
+    .chip-btn.selected {
+      color: #ffffff;
+      border-color: currentColor;
+      background: rgba(255, 255, 255, 0.08);
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.06);
+    }
+
+    .chip-swatch {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .inspector-body {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      padding: 18px 18px 26px;
+      line-height: 1.55;
+    }
+
+    .inspector-body::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .inspector-body::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .inspector-body::-webkit-scrollbar-thumb {
+      background: #243347;
+      border-radius: 999px;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .code-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 6px;
+      border: 1px solid currentColor;
+      background: rgba(255, 255, 255, 0.04);
+      letter-spacing: 0.04em;
+    }
+
+    .meta-badge {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fde68a;
+      font-weight: 600;
+    }
+
+    .meta-badge.critical {
+      background: rgba(192, 38, 211, 0.18);
+      border-color: rgba(217, 70, 239, 0.55);
+      color: #f5d0fe;
+    }
+
+    .detail-title {
+      font-size: 1.18rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+      margin-bottom: 4px;
+    }
+
+    .detail-subtitle {
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+      margin-bottom: 14px;
+    }
+
+    .info-card {
+      background: #0d131c;
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+
+    .info-card.blindspot-card {
+      border-color: rgba(217, 70, 239, 0.45);
+      background: rgba(192, 38, 211, 0.07);
+    }
+
+    .card-label {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .card-text {
+      font-size: 0.86rem;
+      color: #dbe4ee;
+    }
+
+    .points-list {
+      margin: 0;
+      padding-left: 16px;
+      font-size: 0.83rem;
+      color: #cbd5e1;
+    }
+
+    .points-list li {
+      margin-bottom: 4px;
+    }
+
+    .dual-card {
+      border-left: 3px solid var(--border-strong);
+      background: #0d131c;
+      border-top: 1px solid var(--border-subtle);
+      border-right: 1px solid var(--border-subtle);
+      border-bottom: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+
+    .dual-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+
+    .link-chip {
+      appearance: none;
+      background: var(--bg-panel-elev);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.14s ease;
+    }
+
+    .link-chip:hover {
+      background: #203046;
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+    }
+
+    .links-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .cta-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .cta-btn {
+      appearance: none;
+      width: 100%;
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 9px;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #e0f2fe;
+      font-size: 0.8rem;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.15s ease;
+    }
+
+    .cta-btn:hover {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: rgba(56, 189, 248, 0.8);
+    }
+
+    .cta-btn.magenta {
+      background: rgba(192, 38, 211, 0.12);
+      border-color: rgba(217, 70, 239, 0.5);
+      color: #f5d0fe;
+    }
+
+    .cta-btn.magenta:hover {
+      background: rgba(192, 38, 211, 0.22);
+      border-color: rgba(217, 70, 239, 0.85);
+    }
+
+    /* =====================================================================
+       RESPONSIVE (MÓVIL / TABLET)
+       ===================================================================== */
+    @media (max-width: 900px) {
+      .app-shell {
+        flex-direction: column;
+        height: 100dvh;
+      }
+
+      .viewport-pane {
+        flex: 0 0 54%;
+        width: 100%;
+        height: 54%;
+      }
+
+      .inspector-pane {
+        flex: 1 1 46%;
+        width: 100%;
+        min-width: 0;
+        max-width: none;
+        height: 46%;
+        border-left: none;
+        border-top: 1px solid var(--border-subtle);
+      }
+
+      .hud-hint {
+        display: none;
+      }
+
+      .hud-header {
+        top: 10px;
+        left: 10px;
+        right: 10px;
+      }
+
+      .hud-title-block {
+        padding: 7px 10px;
+      }
+
+      .hud-title {
+        font-size: 0.78rem;
+      }
+
+      .hud-subtitle {
+        font-size: 0.66rem;
+      }
+
+      .controls-bar {
+        bottom: 8px;
+        padding: 6px 8px;
+        gap: 6px;
+      }
+
+      .ctrl-btn {
+        padding: 5px 8px;
+        font-size: 0.68rem;
+      }
+
+      .ctrl-divider {
+        display: none;
+      }
+
+      .slider-group input[type="range"] {
+        width: 54px;
+      }
+
+      .blindspot-banner {
+        top: 64px;
+        font-size: 0.68rem;
+        padding: 6px 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ÁREA PRINCIPAL 3D (IZQUIERDA) -->
+    <main class="viewport-pane" id="viewport">
+      <div class="hud-header">
+        <div class="hud-title-block">
+          <div class="hud-title"><span class="hud-dot"></span>TETRAEDRO K4 · RAPSINCORTE 60</div>
+          <div class="hud-subtitle">Modelo relacional 3D: 4 vértices · 6 aristas · 4 caras</div>
+        </div>
+        <div class="hud-hint">Arrastrar: rotar · Rueda: zoom · Clic: inspeccionar</div>
+      </div>
+
+      <div class="blindspot-banner" id="blindspotBanner">
+        <span>⚠</span>
+        <span>V1 oculto tras el plano 2D · El cazador fuera de foco</span>
+      </div>
+
+      <canvas id="scene" aria-label="Modelo 3D interactivo del Tetraedro K4 de Rapsincorte 60"></canvas>
+
+      <div class="canvas-tooltip" id="tooltip"></div>
+
+      <!-- Barra flotante inferior de controles -->
+      <div class="controls-bar" role="toolbar" aria-label="Controles del modelo 3D">
+        <button class="ctrl-btn" id="btnBlindspot" type="button" title="Alinear cámara frontal a la Cara C">
+          Vista 2D: Cara C (Punto Ciego)
+        </button>
+        <button class="ctrl-btn active" id="btnAutoRotate" type="button" title="Alternar rotación automática">
+          Auto-rotar
+        </button>
+        <span class="ctrl-divider"></span>
+        <label class="slider-group" title="Desplaza las caras hacia afuera según su normal">
+          <span>Despiece</span>
+          <input type="range" id="sliderExplode" min="0" max="100" value="0" />
+        </label>
+        <label class="slider-group" title="Ajusta la opacidad de las caras triangulares">
+          <span>Opacidad</span>
+          <input type="range" id="sliderOpacity" min="10" max="80" value="32" />
+        </label>
+        <span class="ctrl-divider"></span>
+        <button class="ctrl-btn active" id="btnLabels" type="button" title="Mostrar u ocultar etiquetas">
+          Etiquetas
+        </button>
+        <div class="zoom-pair">
+          <button class="ctrl-btn" id="btnZoomOut" type="button" title="Alejar">−</button>
+          <button class="ctrl-btn" id="btnZoomIn" type="button" title="Acercar">+</button>
+        </div>
+        <button class="ctrl-btn" id="btnReset" type="button" title="Resetear vista y selección">
+          Resetear
+        </button>
+      </div>
+    </main>
+
+    <!-- PANEL INSPECTOR (DERECHA) -->
+    <aside class="inspector-pane" aria-label="Panel inspector de elementos">
+      <div class="inspector-nav">
+        <div class="nav-tabs" role="tablist">
+          <button class="tab-btn active" data-tab="vertices" role="tab" aria-selected="true">Vértices (4)</button>
+          <button class="tab-btn" data-tab="edges" role="tab" aria-selected="false">Aristas (6)</button>
+          <button class="tab-btn" data-tab="faces" role="tab" aria-selected="false">Caras (4)</button>
+        </div>
+        <div class="quick-chips" id="quickChips"></div>
+      </div>
+      <div class="inspector-body" id="inspectorBody"></div>
+    </aside>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =====================================================================
+         1. BASE DE DATOS EXACTA EN ESPAÑOL (MODELO K4 RAPSINCORTE 60)
+         ===================================================================== */
+      const VERTICES = {
+        V1: {
+          id: "V1",
+          type: "vertex",
+          code: "[V1]",
+          title: "[CAPITAL / ÉLITE]",
+          shortLabel: "CAPITAL / ÉLITE",
+          color: "#f59e0b",
+          subtitle: "Los que mueven los hilos",
+          description:
+            "Los detentadores reales del poder económico y bancario que operan en segundo plano. Controlan el flujo de capital, la financiación crediticia de guerras y la propiedad de la infraestructura digital.",
+          points: [
+            "Separación entre fachada política y poder real.",
+            "Distinción entre riqueza productiva y renta bancaria.",
+            "La guerra como empresa crediticia.",
+            "Minoría que dirige el tablero."
+          ],
+          oppositeFace: "C",
+          incidentEdges: ["E1-2", "E1-3", "E1-4"],
+          linkedFaces: ["A", "B", "D"],
+          // Coordenadas tetraedro regular centrado en (0,0,0), radio = sqrt(1.5625 + ...) ~ 1.443
+          pos: { x: 0, y: 1.25, z: 0 }
+        },
+        V2: {
+          id: "V2",
+          type: "vertex",
+          code: "[V2]",
+          title: "[FACHADA / POLÍTICA]",
+          shortLabel: "FACHADA / POLÍTICA",
+          color: "#ef4444",
+          subtitle: "El aparato institucional visible",
+          description:
+            "Los partidos, el rostro institucional y la gestión aparente de lo público. Actúan como pantalla visible frente a la sociedad mientras el capital se oculta detrás.",
+          points: [
+            "Divide y vencerás.",
+            "Deshumanización por divergencia ideológica.",
+            "Tribalismo partidista de suma cero heredado.",
+            "Privatización de sanidad y educación."
+          ],
+          oppositeFace: "B",
+          incidentEdges: ["E1-2", "E2-3", "E2-4"],
+          linkedFaces: ["A", "C", "D"],
+          pos: { x: -1.1785, y: -0.4167, z: 0.6804 }
+        },
+        V3: {
+          id: "V3",
+          type: "vertex",
+          code: "[V3]",
+          title: "[MÁQUINA COGNITIVA]",
+          shortLabel: "MÁQUINA COGNITIVA",
+          color: "#38bdf8",
+          subtitle: "Algoritmos, pantallas y propaganda",
+          description:
+            "Infraestructura digital, redes y dispositivos diseñados para homogeneizar la conducta (mente colmena), relativizar la verdad, inducir miedo y sostener la evasión.",
+          points: [
+            "El algoritmo controla a la hormiga.",
+            "Pantallas como 'fentanilo moderno'.",
+            "Distribución de propaganda y falsa felicidad estética."
+          ],
+          oppositeFace: "A",
+          incidentEdges: ["E1-3", "E2-3", "E3-4"],
+          linkedFaces: ["B", "C", "D"],
+          pos: { x: 1.1785, y: -0.4167, z: 0.6804 }
+        },
+        V4: {
+          id: "V4",
+          type: "vertex",
+          code: "[V4]",
+          title: "[POBLACIÓN / EL 99%]",
+          shortLabel: "POBLACIÓN / EL 99%",
+          color: "#10b981",
+          subtitle: "Masa social vulnerable y potencial motor de cambio",
+          description:
+            "La mayoría social: actualmente fragmentada, dormida y tratada como pieza desechable, pero también el único sujeto capaz de madurar y dar solución al sistema al percibir el volumen 3D completo.",
+          points: [
+            "Enemigo horizontal igual de vulnerable.",
+            "99% como piezas desechables.",
+            "Avance histórico desde la esclavitud.",
+            "Crítica como catalizador de sanación."
+          ],
+          oppositeFace: "D",
+          incidentEdges: ["E1-4", "E2-4", "E3-4"],
+          linkedFaces: ["A", "B", "C"],
+          pos: { x: 0, y: -0.4167, z: -1.3608 }
+        }
+      };
+
+      const EDGES = {
+        "E1-2": {
+          id: "E1-2",
+          type: "edge",
+          code: "[E1-2]",
+          title: "Captura institucional",
+          a: "V1",
+          b: "V2",
+          color: "#fb923c",
+          directDescription:
+            "El capital se oculta tras la cara política; privatización de sanidad y educación.",
+          faces: [
+            {
+              faceId: "A",
+              closedBy: "V4",
+              reading: "Lectura como privatización visible y deterioro de servicios públicos."
+            },
+            {
+              faceId: "D",
+              closedBy: "V3",
+              reading: "Lectura como coordinación silenciosa de cúpula entre poder económico y marco regulatorio."
+            }
+          ]
+        },
+        "E1-3": {
+          id: "E1-3",
+          type: "edge",
+          code: "[E1-3]",
+          title: "Propiedad del algoritmo",
+          a: "V1",
+          b: "V3",
+          color: "#60a5fa",
+          directDescription:
+            "Control de la infraestructura digital por parte de la cúspide económica.",
+          faces: [
+            {
+              faceId: "B",
+              closedBy: "V4",
+              reading: "Lectura como industria de la atención y dopamina para mantener anestesiado al individuo."
+            },
+            {
+              faceId: "D",
+              closedBy: "V2",
+              reading: "Lectura como arquitectura de control conductual y distribución de incentivos desde la cima."
+            }
+          ]
+        },
+        "E1-4": {
+          id: "E1-4",
+          type: "edge",
+          code: "[E1-4]",
+          title: "Extracción asimétrica",
+          highlightTag: "Ejemplo clave de doble relación",
+          a: "V1",
+          b: "V4",
+          color: "#34d399",
+          directDescription:
+            "El 99% como piezas desechables; rentabilidad de la escasez para abaratar mano de obra.",
+          faces: [
+            {
+              faceId: "A",
+              closedBy: "V2",
+              reading: "Muta a asfixia material (alquileres imposibles, sanidad privatizada, guerras financiadas)."
+            },
+            {
+              faceId: "B",
+              closedBy: "V3",
+              reading: "Muta a seducción y anestesia (pantallas, entretenimiento, 'jaula de oro')."
+            }
+          ]
+        },
+        "E2-3": {
+          id: "E2-3",
+          type: "edge",
+          code: "[E2-3]",
+          title: "Ingeniería del relato",
+          a: "V2",
+          b: "V3",
+          color: "#a78bfa",
+          directDescription:
+            "Relativización de la verdad, inducción de miedo y amplificación de propaganda.",
+          faces: [
+            {
+              faceId: "C",
+              closedBy: "V4",
+              reading: "Lectura como polarización emocional visible en redes y falsa felicidad ('sonríe en la foto y llora luego')."
+            },
+            {
+              faceId: "D",
+              closedBy: "V1",
+              reading: "Lectura como alineamiento instrumental entre narrativa política y amplificación algorítmica."
+            }
+          ]
+        },
+        "E2-4": {
+          id: "E2-4",
+          type: "edge",
+          code: "[E2-4]",
+          title: "Tribalismo heredado",
+          a: "V2",
+          b: "V4",
+          color: "#f87171",
+          directDescription:
+            "Política como partido de fútbol (suma cero) sostenido sobre heridas históricas.",
+          faces: [
+            {
+              faceId: "A",
+              closedBy: "V1",
+              reading: "Lectura como canalización del malestar para evitar escrutinio hacia el poder económico."
+            },
+            {
+              faceId: "C",
+              closedBy: "V3",
+              reading: "Lectura como lealtades heredadas generacionalmente y deshumanización del vecino ideológico."
+            }
+          ]
+        },
+        "E3-4": {
+          id: "E3-4",
+          type: "edge",
+          code: "[E3-4]",
+          title: "Sedación digital",
+          a: "V3",
+          b: "V4",
+          color: "#22d3ee",
+          directDescription:
+            "Las pantallas como 'fentanilo moderno', mente colmena y evasión estética.",
+          faces: [
+            {
+              faceId: "B",
+              closedBy: "V1",
+              reading: "Lectura como cautiverio confortable y anestesia individual."
+            },
+            {
+              faceId: "C",
+              closedBy: "V2",
+              reading: "Lectura como amplificación de la mente colmena y enfrentamiento horizontal."
+            }
+          ]
+        }
+      };
+
+      const FACES = {
+        A: {
+          id: "A",
+          type: "face",
+          code: "[CARA A]",
+          title: "[PLANO MATERIAL Y BÉLICO]",
+          shortLabel: "Plano Material y Bélico",
+          color: "#d97706",
+          vertices: ["V1", "V2", "V4"],
+          edges: ["E1-2", "E2-4", "E1-4"],
+          excludedVertex: "V3",
+          whatHappens:
+            "La privatización de servicios, el negocio crediticio de las guerras (préstamos a ambos bandos) y el mantenimiento estructural del hambre para abaratar la mano de obra.",
+          limit2D:
+            "Sin la capa cognitiva, es pura mecánica de extracción económica y gestión estatal; no muestra cómo se contiene la revuelta mediante atención y narrativa."
+        },
+        B: {
+          id: "B",
+          type: "face",
+          code: "[CARA B]",
+          title: "[PLANO DE LA JAULA DE ORO]",
+          shortLabel: "Plano de la Jaula de Oro",
+          color: "#0891b2",
+          vertices: ["V1", "V3", "V4"],
+          edges: ["E1-3", "E3-4", "E1-4"],
+          excludedVertex: "V2",
+          whatHappens:
+            "El cautiverio confortable. El capital utiliza directamente la pantalla y el algoritmo para anestesiar al individuo y asegurar que no dirija el foco hacia arriba.",
+          limit2D:
+            "Aquí la política ni siquiera hace falta; es relación directa entre poder económico, dopamina algorítmica y sujeto."
+        },
+        C: {
+          id: "C",
+          type: "face",
+          code: "[CARA C]",
+          title: "[PLANO DEL ESPECTÁCULO / DIVIDE Y VENCERÁS]",
+          shortLabel: "Plano del Espectáculo",
+          color: "#c026d3",
+          criticalTag: "Punto ciego crítico",
+          vertices: ["V2", "V3", "V4"],
+          edges: ["E2-3", "E3-4", "E2-4"],
+          excludedVertex: "V1",
+          whatHappens:
+            "La polarización horizontal. La población se enfrenta entre sí ('enemigo horizontal') a través de relatos políticos amplificados por algoritmos.",
+          limit2D:
+            "Este es el punto ciego crítico de la canción: mientras la población observa únicamente esta cara 2D, el 'cazador' (V1) permanece invisible fuera del plano."
+        },
+        D: {
+          id: "D",
+          type: "face",
+          code: "[CARA D]",
+          title: "[PLANO DE LA CÚPULA / DISEÑO DEL TABLERO]",
+          shortLabel: "Plano de la Cúpula",
+          color: "#3b82f6",
+          vertices: ["V1", "V2", "V3"],
+          edges: ["E1-2", "E1-3", "E2-3"],
+          excludedVertex: "V4",
+          whatHappens:
+            "La coordinación superior entre dinero real, fachada política y control algorítmico.",
+          limit2D:
+            "La población no participa en esta cara; es el objeto externo sobre el que se proyecta el sistema."
+        }
+      };
+
+      const VERTEX_IDS = ["V1", "V2", "V3", "V4"];
+      const EDGE_IDS = ["E1-2", "E1-3", "E1-4", "E2-3", "E2-4", "E3-4"];
+      const FACE_IDS = ["A", "B", "C", "D"];
+
+      /* =====================================================================
+         2. UTILIDADES MATEMÁTICAS 3D
+         ===================================================================== */
+      const vecSub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+      const vecAdd = (a, b) => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
+      const vecScale = (a, s) => ({ x: a.x * s, y: a.y * s, z: a.z * s });
+      const vecDot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+      const vecCross = (a, b) => ({
+        x: a.y * b.z - a.z * b.y,
+        y: a.z * b.x - a.x * b.z,
+        z: a.x * b.y - a.y * b.x
+      });
+      const vecNorm = (a) => {
+        const len = Math.hypot(a.x, a.y, a.z) || 1;
+        return { x: a.x / len, y: a.y / len, z: a.z / len };
+      };
+
+      // Precalcular normal unitaria exterior y centroide de cada cara
+      const FACE_GEOM = {};
+      FACE_IDS.forEach((fid) => {
+        const f = FACES[fid];
+        const p0 = VERTICES[f.vertices[0]].pos;
+        const p1 = VERTICES[f.vertices[1]].pos;
+        const p2 = VERTICES[f.vertices[2]].pos;
+        const centroid = vecScale(vecAdd(vecAdd(p0, p1), p2), 1 / 3);
+        let normal = vecNorm(vecCross(vecSub(p1, p0), vecSub(p2, p0)));
+        // Asegurar que la normal apunta hacia afuera del origen (0,0,0)
+        if (vecDot(normal, centroid) < 0) {
+          normal = vecScale(normal, -1);
+        }
+        FACE_GEOM[fid] = { centroid, normal };
+      });
+
+      function hexToRgba(hex, alpha) {
+        const clean = hex.replace("#", "");
+        const num = parseInt(clean, 16);
+        const r = (num >> 16) & 255;
+        const g = (num >> 8) & 255;
+        const b = num & 255;
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      }
+
+      // Rotación yaw (Y) seguida de pitch (X)
+      function rotatePoint(p, yaw, pitch) {
+        const cy = Math.cos(yaw);
+        const sy = Math.sin(yaw);
+        const x1 = p.x * cy - p.z * sy;
+        const z1 = p.x * sy + p.z * cy;
+        const y1 = p.y;
+
+        const cp = Math.cos(pitch);
+        const sp = Math.sin(pitch);
+        const y2 = y1 * cp - z1 * sp;
+        const z2 = y1 * sp + z1 * cp;
+
+        return { x: x1, y: y2, z: z2 };
+      }
+
+      // Distancia de punto 2D a segmento 2D
+      function distToSegment(px, py, x1, y1, x2, y2) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const lenSq = dx * dx + dy * dy;
+        if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+        let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+        t = Math.max(0, Math.min(1, t));
+        return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+      }
+
+      // Test punto-en-triángulo 2D (baricéntrico por signos)
+      function pointInTriangle(px, py, a, b, c) {
+        const sign = (p1, p2, p3) =>
+          (p1.x - p3.x) * (p2.y - p3.y) - (p2.x - p3.x) * (p1.y - p3.y);
+        const pt = { x: px, y: py };
+        const d1 = sign(pt, a, b);
+        const d2 = sign(pt, b, c);
+        const d3 = sign(pt, c, a);
+        const hasNeg = d1 < 0 || d2 < 0 || d3 < 0;
+        const hasPos = d1 > 0 || d2 > 0 || d3 > 0;
+        return !(hasNeg && hasPos);
+      }
+
+      /* =====================================================================
+         3. ESTADO GLOBAL DE LA APLICACIÓN
+         ===================================================================== */
+      const DEFAULT_VIEW = {
+        yaw: 0.62,
+        pitch: 0.28,
+        zoom: 1.0
+      };
+
+      const state = {
+        yaw: DEFAULT_VIEW.yaw,
+        pitch: DEFAULT_VIEW.pitch,
+        zoom: DEFAULT_VIEW.zoom,
+        velYaw: 0,
+        velPitch: 0,
+        targetCam: null, // { yaw, pitch, zoom } cuando hay transición suave
+        autoRotate: true,
+        showLabels: true,
+        explode: 0, // 0..1
+        faceOpacity: 0.32, // 0.1..0.8
+        blindspotMode: false,
+        activeTab: "vertices",
+        selected: null, // { type: 'vertex'|'edge'|'face', id: string } | null
+        hovered: null,  // { type, id } | null
+        pulseTime: 0
+      };
+
+      // Cache de proyección 2D para hit-testing preciso en cada frame
+      let projectedVertices = {};
+      let projectedFaces = [];
+      let projectedEdges = [];
+
+      /* =====================================================================
+         4. REFERENCIAS DOM
+         ===================================================================== */
+      const canvas = document.getElementById("scene");
+      const ctx = canvas.getContext("2d");
+      const viewport = document.getElementById("viewport");
+      const tooltip = document.getElementById("tooltip");
+      const blindspotBanner = document.getElementById("blindspotBanner");
+      const btnBlindspot = document.getElementById("btnBlindspot");
+      const btnAutoRotate = document.getElementById("btnAutoRotate");
+      const sliderExplode = document.getElementById("sliderExplode");
+      const sliderOpacity = document.getElementById("sliderOpacity");
+      const btnLabels = document.getElementById("btnLabels");
+      const btnZoomIn = document.getElementById("btnZoomIn");
+      const btnZoomOut = document.getElementById("btnZoomOut");
+      const btnReset = document.getElementById("btnReset");
+      const quickChips = document.getElementById("quickChips");
+      const inspectorBody = document.getElementById("inspectorBody");
+      const tabButtons = document.querySelectorAll(".tab-btn");
+
+      let width = 800;
+      let height = 600;
+      let dpr = 1;
+
+      function resizeCanvas() {
+        const rect = viewport.getBoundingClientRect();
+        width = Math.max(100, Math.floor(rect.width));
+        height = Math.max(100, Math.floor(rect.height));
+        dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        canvas.style.width = `${width}px`;
+        canvas.style.height = `${height}px`;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      window.addEventListener("resize", resizeCanvas);
+      resizeCanvas();
+
+      /* =====================================================================
+         5. PROYECCIÓN 3D -> 2D
+         ===================================================================== */
+      function project3D(p3) {
+        const r = rotatePoint(p3, state.yaw, state.pitch);
+        const camDist = 5.4;
+        const z = camDist - r.z;
+        const baseScale = Math.min(width, height) * 0.41 * state.zoom;
+        const factor = baseScale * (camDist / Math.max(0.8, z)) * 0.68;
+        return {
+          x: width * 0.5 + r.x * factor,
+          y: height * 0.49 - r.y * factor,
+          z: r.z, // mayor z = más cerca de la cámara
+          scale: factor
+        };
+      }
+
+      function computeBlindspotAngles() {
+        // La Cara C tiene normal (0, -1, 0). Para verla desde abajo mirando hacia arriba
+        // y que V1 quede exactamente detrás del plano: pitch = -PI/2 (aprox -1.56)
+        return {
+          yaw: 0,
+          pitch: -Math.PI * 0.499,
+          zoom: 1.05
+        };
+      }
+
+      /* =====================================================================
+         6. RENDERIZADO DEL MOTOR 3D EN CANVAS
+         ===================================================================== */
+      function drawScene(dt) {
+        state.pulseTime += dt;
+
+        // Transición suave hacia cámara objetivo (Vista 2D / Reset)
+        if (state.targetCam) {
+          const lerp = Math.min(1, dt * 6.5);
+          state.yaw += (state.targetCam.yaw - state.yaw) * lerp;
+          state.pitch += (state.targetCam.pitch - state.pitch) * lerp;
+          state.zoom += (state.targetCam.zoom - state.zoom) * lerp;
+          if (
+            Math.abs(state.targetCam.yaw - state.yaw) < 0.002 &&
+            Math.abs(state.targetCam.pitch - state.pitch) < 0.002 &&
+            Math.abs(state.targetCam.zoom - state.zoom) < 0.002
+          ) {
+            state.yaw = state.targetCam.yaw;
+            state.pitch = state.targetCam.pitch;
+            state.zoom = state.targetCam.zoom;
+            state.targetCam = null;
+          }
+        } else if (!pointerState.isDragging) {
+          // Inercia suave al soltar
+          if (Math.abs(state.velYaw) > 0.0001 || Math.abs(state.velPitch) > 0.0001) {
+            state.yaw += state.velYaw;
+            state.pitch = Math.max(-Math.PI * 0.499, Math.min(Math.PI * 0.499, state.pitch + state.velPitch));
+            const damping = Math.pow(0.08, dt);
+            state.velYaw *= damping;
+            state.velPitch *= damping;
+          } else if (state.autoRotate && !state.blindspotMode) {
+            state.yaw += dt * 0.22;
+          }
+        }
+
+        ctx.clearRect(0, 0, width, height);
+
+        // Anillo orbital arquitectónico decorativo sutil
+        drawAmbientRings();
+
+        // Proyectar vértices base (sin despiece)
+        projectedVertices = {};
+        VERTEX_IDS.forEach((vid) => {
+          projectedVertices[vid] = project3D(VERTICES[vid].pos);
+        });
+
+        const explodeDist = state.explode * 0.72;
+        const lightDir = vecNorm({ x: 0.45, y: 0.65, z: 0.85 });
+
+        // Calcular caras desplazadas y ordenarlas por profundidad (painter's algorithm)
+        projectedFaces = FACE_IDS.map((fid) => {
+          const f = FACES[fid];
+          const geom = FACE_GEOM[fid];
+          const offset = vecScale(geom.normal, explodeDist);
+          const pts3 = f.vertices.map((vid) => vecAdd(VERTICES[vid].pos, offset));
+          const pts2 = pts3.map(project3D);
+          const avgZ = (pts2[0].z + pts2[1].z + pts2[2].z) / 3;
+          const rotNormal = rotatePoint(geom.normal, state.yaw, state.pitch);
+          const light = Math.max(0.18, Math.min(1, vecDot(rotNormal, lightDir) * 0.55 + 0.55));
+          const centroid2 = project3D(vecAdd(geom.centroid, offset));
+          return {
+            id: fid,
+            face: f,
+            pts2,
+            avgZ,
+            light,
+            centroid2,
+            frontFacing: rotNormal.z >= -0.05
+          };
+        }).sort((a, b) => a.avgZ - b.avgZ);
+
+        // Dibujar caras
+        projectedFaces.forEach((pf) => {
+          const fid = pf.id;
+          const f = pf.face;
+          const isSelected = state.selected?.type === "face" && state.selected.id === fid;
+          const isHovered = state.hovered?.type === "face" && state.hovered.id === fid;
+
+          let alpha = state.faceOpacity * (pf.frontFacing ? 1.0 : 0.45);
+          let strokeColor = hexToRgba(f.color, pf.frontFacing ? 0.55 : 0.2);
+          let strokeWidth = 1.25;
+
+          if (state.selected) {
+            if (state.selected.type === "face") {
+              if (isSelected) {
+                alpha = Math.min(0.86, state.faceOpacity + 0.26);
+                strokeColor = f.color;
+                strokeWidth = 2.6;
+              } else {
+                alpha *= 0.22;
+                strokeColor = hexToRgba("#64748b", 0.14);
+              }
+            } else if (state.selected.type === "edge") {
+              const selEdge = EDGES[state.selected.id];
+              const sharesEdge = selEdge.faces.some((ef) => ef.faceId === fid);
+              if (sharesEdge) {
+                alpha = Math.min(0.75, state.faceOpacity + 0.18);
+                strokeColor = f.color;
+                strokeWidth = 2.0;
+              } else {
+                alpha *= 0.16;
+                strokeColor = hexToRgba("#64748b", 0.12);
+              }
+            } else if (state.selected.type === "vertex") {
+              const selV = VERTICES[state.selected.id];
+              if (selV.oppositeFace === fid) {
+                alpha *= 0.15;
+                strokeColor = hexToRgba("#94a3b8", 0.18);
+              } else {
+                alpha = Math.min(0.68, state.faceOpacity + 0.08);
+                strokeColor = hexToRgba(f.color, 0.55);
+              }
+            }
+          }
+
+          if (isHovered && !isSelected) {
+            alpha = Math.min(0.85, alpha + 0.16);
+            strokeColor = f.color;
+            strokeWidth = 2.1;
+          }
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(pf.pts2[0].x, pf.pts2[0].y);
+          ctx.lineTo(pf.pts2[1].x, pf.pts2[1].y);
+          ctx.lineTo(pf.pts2[2].x, pf.pts2[2].y);
+          ctx.closePath();
+
+          // Sutil gradiente con iluminación direccional
+          const grad = ctx.createLinearGradient(
+            pf.pts2[0].x,
+            pf.pts2[0].y,
+            pf.centroid2.x,
+            pf.centroid2.y
+          );
+          grad.addColorStop(0, hexToRgba(f.color, Math.min(0.95, alpha * (0.85 + pf.light * 0.45))));
+          grad.addColorStop(1, hexToRgba(f.color, Math.max(0.04, alpha * 0.65)));
+          ctx.fillStyle = grad;
+          ctx.fill();
+
+          ctx.lineWidth = strokeWidth;
+          ctx.strokeStyle = strokeColor;
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        // Dibujar aristas principales (base del K4 sin despiece para lectura limpia)
+        projectedEdges = EDGE_IDS.map((eid) => {
+          const e = EDGES[eid];
+          const p1 = projectedVertices[e.a];
+          const p2 = projectedVertices[e.b];
+          return {
+            id: eid,
+            edge: e,
+            p1,
+            p2,
+            avgZ: (p1.z + p2.z) * 0.5
+          };
+        }).sort((a, b) => a.avgZ - b.avgZ);
+
+        projectedEdges.forEach((pe) => {
+          const eid = pe.id;
+          const e = pe.edge;
+          const isSelected = state.selected?.type === "edge" && state.selected.id === eid;
+          const isHovered = state.hovered?.type === "edge" && state.hovered.id === eid;
+          const depthFactor = Math.max(0.32, Math.min(1, (pe.avgZ + 1.8) / 3.4));
+
+          let color = hexToRgba(e.color, 0.72 * depthFactor + 0.14);
+          let lineWidth = 2.0;
+          let glow = 0;
+
+          if (state.selected) {
+            if (state.selected.type === "edge") {
+              if (isSelected) {
+                color = e.color;
+                lineWidth = 4.5;
+                glow = 16;
+              } else {
+                color = hexToRgba("#475569", 0.25);
+                lineWidth = 1.2;
+              }
+            } else if (state.selected.type === "face") {
+              const selFace = FACES[state.selected.id];
+              if (selFace.edges.includes(eid)) {
+                color = selFace.color;
+                lineWidth = 3.2;
+                glow = 10;
+              } else {
+                color = hexToRgba("#475569", 0.22);
+                lineWidth = 1.2;
+              }
+            } else if (state.selected.type === "vertex") {
+              const selV = VERTICES[state.selected.id];
+              if (selV.incidentEdges.includes(eid)) {
+                color = selV.color;
+                lineWidth = 3.4;
+                glow = 12;
+              } else {
+                color = hexToRgba("#475569", 0.24);
+                lineWidth = 1.2;
+              }
+            }
+          }
+
+          if (isHovered && !isSelected) {
+            color = e.color;
+            lineWidth = 3.8;
+            glow = 12;
+          }
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(pe.p1.x, pe.p1.y);
+          ctx.lineTo(pe.p2.x, pe.p2.y);
+          ctx.strokeStyle = color;
+          ctx.lineWidth = lineWidth;
+          ctx.lineCap = "round";
+          if (glow > 0) {
+            ctx.shadowColor = color;
+            ctx.shadowBlur = glow;
+          }
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        // Línea punteada de proyección del PUNTO CIEGO cuando hay una Cara seleccionada
+        if (state.selected?.type === "face") {
+          const selFace = FACES[state.selected.id];
+          const blindVid = selFace.excludedVertex;
+          const blindV = VERTICES[blindVid];
+          const pv = projectedVertices[blindVid];
+          const pf = projectedFaces.find((item) => item.id === selFace.id);
+          if (pv && pf) {
+            ctx.save();
+            ctx.setLineDash([6, 6]);
+            ctx.lineDashOffset = -state.pulseTime * 22;
+            ctx.beginPath();
+            ctx.moveTo(pv.x, pv.y);
+            ctx.lineTo(pf.centroid2.x, pf.centroid2.y);
+            ctx.strokeStyle = blindV.color;
+            ctx.lineWidth = 2;
+            ctx.shadowColor = blindV.color;
+            ctx.shadowBlur = 8;
+            ctx.stroke();
+            ctx.restore();
+
+            // Etiqueta sobre el punto medio de la proyección
+            const mx = (pv.x + pf.centroid2.x) * 0.5;
+            const my = (pv.y + pf.centroid2.y) * 0.5;
+            drawPillLabel(mx, my - 10, `PUNTO CIEGO: [${blindVid}]`, blindV.color, "#0a0e14");
+          }
+        }
+
+        // Dibujar vértices ordenados por profundidad
+        const sortedVerts = VERTEX_IDS.map((vid) => ({
+          id: vid,
+          v: VERTICES[vid],
+          p: projectedVertices[vid]
+        })).sort((a, b) => a.p.z - b.p.z);
+
+        sortedVerts.forEach(({ id, v, p }) => {
+          const isSelected = state.selected?.type === "vertex" && state.selected.id === id;
+          const isHovered = state.hovered?.type === "vertex" && state.hovered.id === id;
+          const isBlindSpotOfFace =
+            state.selected?.type === "face" && FACES[state.selected.id].excludedVertex === id;
+
+          let radius = 8.5;
+          let alpha = 1.0;
+
+          if (state.selected) {
+            if (state.selected.type === "vertex") {
+              alpha = isSelected ? 1.0 : 0.45;
+              radius = isSelected ? 12 : 7.5;
+            } else if (state.selected.type === "edge") {
+              const selEdge = EDGES[state.selected.id];
+              const isEnd = selEdge.a === id || selEdge.b === id;
+              alpha = isEnd ? 1.0 : 0.3;
+              radius = isEnd ? 10.5 : 7;
+            } else if (state.selected.type === "face") {
+              const selFace = FACES[state.selected.id];
+              const onFace = selFace.vertices.includes(id);
+              alpha = onFace || isBlindSpotOfFace ? 1.0 : 0.3;
+              radius = onFace ? 10 : isBlindSpotOfFace ? 11 : 7;
+            }
+          }
+
+          if (isHovered) {
+            radius += 2.5;
+            alpha = 1.0;
+          }
+
+          ctx.save();
+          ctx.globalAlpha = alpha;
+
+          // Anillo pulsante discontinuo para el Punto Ciego
+          if (isBlindSpotOfFace) {
+            const pulse = 1 + Math.sin(state.pulseTime * 5) * 0.22;
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 18 * pulse, 0, Math.PI * 2);
+            ctx.setLineDash([4, 4]);
+            ctx.strokeStyle = v.color;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Halo exterior
+          const halo = ctx.createRadialGradient(p.x, p.y, radius * 0.4, p.x, p.y, radius * 2.8);
+          halo.addColorStop(0, hexToRgba(v.color, isSelected || isHovered ? 0.65 : 0.34));
+          halo.addColorStop(1, hexToRgba(v.color, 0));
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, radius * 2.8, 0, Math.PI * 2);
+          ctx.fillStyle = halo;
+          ctx.fill();
+
+          // Núcleo del vértice
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+          ctx.fillStyle = v.color;
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = "#ffffff";
+          ctx.stroke();
+
+          ctx.restore();
+        });
+
+        // Etiquetas flotantes (si están activas)
+        if (state.showLabels) {
+          // Etiquetas de caras
+          projectedFaces.forEach((pf) => {
+            if (!pf.frontFacing && state.selected?.id !== pf.id) return;
+            const isSel = state.selected?.type === "face" && state.selected.id === pf.id;
+            const labelAlpha = isSel ? 0.95 : 0.62;
+            ctx.save();
+            ctx.globalAlpha = state.selected && !isSel ? 0.25 : labelAlpha;
+            ctx.font = `700 ${isSel ? 12 : 10.5}px ${getComputedStyle(document.body).getPropertyValue("--font-mono")}`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillStyle = "#f8fafc";
+            ctx.shadowColor = "rgba(0,0,0,0.9)";
+            ctx.shadowBlur = 6;
+            ctx.fillText(`CARA ${pf.id}`, pf.centroid2.x, pf.centroid2.y);
+            ctx.restore();
+          });
+
+          // Etiquetas de vértices
+          sortedVerts.forEach(({ id, v, p }) => {
+            const offsetY = p.y < height * 0.45 ? -22 : 24;
+            const isDim =
+              state.selected &&
+              state.selected.type === "vertex" &&
+              state.selected.id !== id;
+            ctx.save();
+            ctx.globalAlpha = isDim ? 0.42 : 0.96;
+            drawPillLabel(p.x, p.y + offsetY, `${id} · ${v.shortLabel}`, "#111822", v.color, v.color);
+            ctx.restore();
+          });
+        }
+      }
+
+      function drawAmbientRings() {
+        const cx = width * 0.5;
+        const cy = height * 0.49;
+        const rBase = Math.min(width, height) * 0.37 * state.zoom;
+        ctx.save();
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.08)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rBase, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.setLineDash([3, 7]);
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.09)";
+        ctx.beginPath();
+        ctx.arc(cx, cy, rBase * 1.14, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawPillLabel(x, y, text, bg, textColor, borderColor = null) {
+        ctx.save();
+        ctx.font = "700 10.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
+        const metrics = ctx.measureText(text);
+        const padX = 7;
+        const h = 19;
+        const w = metrics.width + padX * 2;
+        const rx = x - w / 2;
+        const ry = y - h / 2;
+
+        ctx.beginPath();
+        ctx.roundRect(rx, ry, w, h, 5);
+        ctx.fillStyle = bg;
+        ctx.fill();
+        if (borderColor) {
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = hexToRgba(borderColor, 0.65);
+          ctx.stroke();
+        }
+        ctx.fillStyle = textColor;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(text, x, y + 0.5);
+        ctx.restore();
+      }
+
+      /* =====================================================================
+         7. HIT-TESTING JERÁRQUICO: VÉRTICES -> ARISTAS -> CARAS
+         ===================================================================== */
+      function hitTest(px, py) {
+        // 1. Vértices (radio generoso ~22px), priorizando más cercano a cámara
+        let bestVertex = null;
+        let bestVScore = -Infinity;
+        VERTEX_IDS.forEach((vid) => {
+          const p = projectedVertices[vid];
+          if (!p) return;
+          const dist = Math.hypot(px - p.x, py - p.y);
+          if (dist <= 22 && p.z > bestVScore) {
+            bestVScore = p.z;
+            bestVertex = { type: "vertex", id: vid };
+          }
+        });
+        if (bestVertex) return bestVertex;
+
+        // 2. Aristas (distancia <= 12px), priorizando más cercana a cámara
+        let bestEdge = null;
+        let bestEScore = -Infinity;
+        projectedEdges.forEach((pe) => {
+          const d = distToSegment(px, py, pe.p1.x, pe.p1.y, pe.p2.x, pe.p2.y);
+          if (d <= 12 && pe.avgZ > bestEScore) {
+            bestEScore = pe.avgZ;
+            bestEdge = { type: "edge", id: pe.id };
+          }
+        });
+        if (bestEdge) return bestEdge;
+
+        // 3. Caras visibles (ordenadas de más cercana a más lejana)
+        for (let i = projectedFaces.length - 1; i >= 0; i--) {
+          const pf = projectedFaces[i];
+          if (pointInTriangle(px, py, pf.pts2[0], pf.pts2[1], pf.pts2[2])) {
+            return { type: "face", id: pf.id };
+          }
+        }
+        return null;
+      }
+
+      /* =====================================================================
+         8. INTERACCIÓN RATÓN Y TÁCTIL (DISTINCIÓN CLIC VS ARRASTRE >= 5px)
+         ===================================================================== */
+      const pointerState = {
+        isDragging: false,
+        startX: 0,
+        startY: 0,
+        lastX: 0,
+        lastY: 0,
+        moved: 0,
+        pinchDist: null
+      };
+
+      function getCanvasPoint(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        return { x: clientX - rect.left, y: clientY - rect.top };
+      }
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 && e.pointerType === "mouse") return;
+        pointerState.isDragging = true;
+        pointerState.startX = e.clientX;
+        pointerState.startY = e.clientY;
+        pointerState.lastX = e.clientX;
+        pointerState.lastY = e.clientY;
+        pointerState.moved = 0;
+        state.targetCam = null;
+        canvas.classList.add("is-dragging");
+        canvas.setPointerCapture?.(e.pointerId);
+      });
+
+      canvas.addEventListener("pointermove", (e) => {
+        const pt = getCanvasPoint(e.clientX, e.clientY);
+
+        if (pointerState.isDragging) {
+          const dx = e.clientX - pointerState.lastX;
+          const dy = e.clientY - pointerState.lastY;
+          pointerState.moved += Math.hypot(dx, dy);
+          pointerState.lastX = e.clientX;
+          pointerState.lastY = e.clientY;
+
+          if (pointerState.moved >= 3) {
+            state.blindspotMode = false;
+            updateBlindspotUI();
+            const rotSpeed = 0.0075;
+            state.yaw += dx * rotSpeed;
+            state.pitch = Math.max(-Math.PI * 0.499, Math.min(Math.PI * 0.499, state.pitch + dy * rotSpeed));
+            state.velYaw = dx * rotSpeed * 0.85;
+            state.velPitch = dy * rotSpeed * 0.85;
+          }
+          tooltip.style.display = "none";
+          return;
+        }
+
+        // Hover hit-testing
+        const hit = hitTest(pt.x, pt.y);
+        state.hovered = hit;
+        if (hit) {
+          canvas.classList.add("is-hovering");
+          let code = "";
+          let label = "";
+          let color = "#fff";
+          if (hit.type === "vertex") {
+            const v = VERTICES[hit.id];
+            code = v.code;
+            label = v.shortLabel;
+            color = v.color;
+          } else if (hit.type === "edge") {
+            const ed = EDGES[hit.id];
+            code = ed.code;
+            label = ed.title;
+            color = ed.color;
+          } else {
+            const f = FACES[hit.id];
+            code = f.code;
+            label = f.shortLabel;
+            color = f.color;
+          }
+          tooltip.innerHTML = `<span class="tt-code" style="color:${color}">${code}</span>${label}`;
+          tooltip.style.left = `${Math.min(width - 210, pt.x + 14)}px`;
+          tooltip.style.top = `${Math.max(12, pt.y - 34)}px`;
+          tooltip.style.display = "block";
+        } else {
+          canvas.classList.remove("is-hovering");
+          tooltip.style.display = "none";
+        }
+      });
+
+      canvas.addEventListener("pointerup", (e) => {
+        if (!pointerState.isDragging) return;
+        pointerState.isDragging = false;
+        canvas.classList.remove("is-dragging");
+        canvas.releasePointerCapture?.(e.pointerId);
+
+        // Si el puntero se desplazó menos de 5px -> es un CLIC
+        if (pointerState.moved < 5) {
+          const pt = getCanvasPoint(e.clientX, e.clientY);
+          const hit = hitTest(pt.x, pt.y);
+          if (hit) {
+            selectElement(hit.type, hit.id);
+          }
+        }
+      });
+
+      canvas.addEventListener("pointerleave", () => {
+        state.hovered = null;
+        tooltip.style.display = "none";
+        canvas.classList.remove("is-hovering");
+      });
+
+      // Zoom con rueda del ratón
+      canvas.addEventListener(
+        "wheel",
+        (e) => {
+          e.preventDefault();
+          const delta = -Math.sign(e.deltaY) * 0.1;
+          state.zoom = Math.max(0.55, Math.min(2.1, state.zoom + delta));
+        },
+        { passive: false }
+      );
+
+      // Pellizco (pinch zoom) táctil
+      canvas.addEventListener(
+        "touchmove",
+        (e) => {
+          if (e.touches.length === 2) {
+            const dx = e.touches[0].clientX - e.touches[1].clientX;
+            const dy = e.touches[0].clientY - e.touches[1].clientY;
+            const d = Math.hypot(dx, dy);
+            if (pointerState.pinchDist !== null) {
+              const ratio = d / pointerState.pinchDist;
+              state.zoom = Math.max(0.55, Math.min(2.1, state.zoom * ratio));
+            }
+            pointerState.pinchDist = d;
+          }
+        },
+        { passive: true }
+      );
+      canvas.addEventListener("touchend", () => {
+        pointerState.pinchDist = null;
+      });
+
+      /* =====================================================================
+         9. CONTROLES DE LA BARRA INFERIOR
+         ===================================================================== */
+      function updateBlindspotUI() {
+        blindspotBanner.classList.toggle("visible", state.blindspotMode);
+        btnBlindspot.classList.toggle("active-magenta", state.blindspotMode);
+        btnBlindspot.textContent = state.blindspotMode
+          ? "Vista 3D Completa"
+          : "Vista 2D: Cara C (Punto Ciego)";
+      }
+
+      btnBlindspot.addEventListener("click", () => {
+        if (!state.blindspotMode) {
+          state.blindspotMode = true;
+          state.targetCam = computeBlindspotAngles();
+          selectElement("face", "C");
+        } else {
+          state.blindspotMode = false;
+          state.targetCam = { ...DEFAULT_VIEW };
+        }
+        updateBlindspotUI();
+      });
+
+      btnAutoRotate.addEventListener("click", () => {
+        state.autoRotate = !state.autoRotate;
+        btnAutoRotate.classList.toggle("active", state.autoRotate);
+      });
+
+      sliderExplode.addEventListener("input", (e) => {
+        state.explode = Number(e.target.value) / 100;
+      });
+
+      sliderOpacity.addEventListener("input", (e) => {
+        state.faceOpacity = Number(e.target.value) / 100;
+      });
+
+      btnLabels.addEventListener("click", () => {
+        state.showLabels = !state.showLabels;
+        btnLabels.classList.toggle("active", state.showLabels);
+      });
+
+      btnZoomIn.addEventListener("click", () => {
+        state.zoom = Math.min(2.1, state.zoom + 0.15);
+      });
+
+      btnZoomOut.addEventListener("click", () => {
+        state.zoom = Math.max(0.55, state.zoom - 0.15);
+      });
+
+      btnReset.addEventListener("click", () => {
+        state.selected = null;
+        state.blindspotMode = false;
+        state.explode = 0;
+        sliderExplode.value = "0";
+        state.faceOpacity = 0.32;
+        sliderOpacity.value = "32";
+        state.targetCam = { ...DEFAULT_VIEW };
+        updateBlindspotUI();
+        renderQuickChips();
+        renderInspector();
+      });
+
+      /* =====================================================================
+         10. PANEL INSPECTOR Y NAVEGACIÓN CRUZADA
+         ===================================================================== */
+      tabButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.activeTab = btn.dataset.tab;
+          tabButtons.forEach((b) => {
+            const active = b.dataset.tab === state.activeTab;
+            b.classList.toggle("active", active);
+            b.setAttribute("aria-selected", active ? "true" : "false");
+          });
+          renderQuickChips();
+        });
+      });
+
+      function selectElement(type, id) {
+        state.selected = { type, id };
+        const tabMap = { vertex: "vertices", edge: "edges", face: "faces" };
+        state.activeTab = tabMap[type];
+        tabButtons.forEach((b) => {
+          const active = b.dataset.tab === state.activeTab;
+          b.classList.toggle("active", active);
+          b.setAttribute("aria-selected", active ? "true" : "false");
+        });
+        renderQuickChips();
+        renderInspector();
+      }
+
+      function renderQuickChips() {
+        let items = [];
+        if (state.activeTab === "vertices") {
+          items = VERTEX_IDS.map((id) => ({
+            type: "vertex",
+            id,
+            label: id,
+            color: VERTICES[id].color
+          }));
+        } else if (state.activeTab === "edges") {
+          items = EDGE_IDS.map((id) => ({
+            type: "edge",
+            id,
+            label: id,
+            color: EDGES[id].color
+          }));
+        } else {
+          items = FACE_IDS.map((id) => ({
+            type: "face",
+            id,
+            label: `Cara ${id}`,
+            color: FACES[id].color
+          }));
+        }
+
+        quickChips.innerHTML = items
+          .map((item) => {
+            const isSel =
+              state.selected &&
+              state.selected.type === item.type &&
+              state.selected.id === item.id;
+            return `
+              <button
+                type="button"
+                class="chip-btn ${isSel ? "selected" : ""}"
+                style="${isSel ? `color:${item.color}` : ""}"
+                data-select-type="${item.type}"
+                data-select-id="${item.id}"
+              >
+                <span class="chip-swatch" style="background:${item.color}"></span>
+                ${item.label}
+              </button>
+            `;
+          })
+          .join("");
+
+        quickChips.querySelectorAll("[data-select-type]").forEach((el) => {
+          el.addEventListener("click", () => {
+            selectElement(el.dataset.selectType, el.dataset.selectId);
+          });
+        });
+      }
+
+      function renderInspector() {
+        if (!state.selected) {
+          inspectorBody.innerHTML = `
+            <div class="badge-row">
+              <span class="code-badge" style="color:#38bdf8">[MODELO K4]</span>
+              <span class="meta-badge">4V · 6E · 4F</span>
+            </div>
+            <h2 class="detail-title">Resumen del Modelo 3D</h2>
+            <p class="detail-subtitle">
+              Haz clic en cualquier vértice, arista o cara del tetraedro —o usa los selectores— para inspeccionar su función.
+            </p>
+            <div class="info-card">
+              <div class="card-label">Topología Relacional</div>
+              <p class="card-text">
+                Cada arista une 2 entidades de forma directa, pero pertenece simultáneamente a <strong>2 caras triangulares</strong>. Al cambiar el tercer vértice que cierra el plano, la misma relación muta de significado.
+              </p>
+            </div>
+            <div class="info-card">
+              <div class="card-label">El Punto Ciego en 2D</div>
+              <p class="card-text">
+                Si un observador permanece atrapado mirando únicamente una cara plana (como la <strong>Cara C</strong>), el cuarto vértice opuesto queda oculto fuera de su campo de visión.
+              </p>
+            </div>
+            <div class="cta-stack">
+              <button type="button" class="cta-btn" id="ctaE14">
+                <span>Ver ejemplo: Doble lectura de E1-4</span>
+                <span>→</span>
+              </button>
+              <button type="button" class="cta-btn magenta" id="ctaCaraC">
+                <span>Simular punto ciego (Cara C)</span>
+                <span>→</span>
+              </button>
+            </div>
+          `;
+          document.getElementById("ctaE14")?.addEventListener("click", () => {
+            selectElement("edge", "E1-4");
+          });
+          document.getElementById("ctaCaraC")?.addEventListener("click", () => {
+            state.blindspotMode = true;
+            state.targetCam = computeBlindspotAngles();
+            updateBlindspotUI();
+            selectElement("face", "C");
+          });
+          return;
+        }
+
+        const { type, id } = state.selected;
+
+        if (type === "vertex") {
+          const v = VERTICES[id];
+          const oppFace = FACES[v.oppositeFace];
+          inspectorBody.innerHTML = `
+            <div class="badge-row">
+              <span class="code-badge" style="color:${v.color}">${v.code}</span>
+              <span class="meta-badge">VÉRTICE · 3 ARISTAS</span>
+            </div>
+            <h2 class="detail-title">${v.title}</h2>
+            <p class="detail-subtitle">${v.subtitle}</p>
+            <div class="info-card">
+              <div class="card-label">Descripción Estructural</div>
+              <p class="card-text">${v.description}</p>
+            </div>
+            <div class="info-card">
+              <div class="card-label">Puntos clave del tema</div>
+              <ul class="points-list">
+                ${v.points.map((pt) => `<li>${pt}</li>`).join("")}
+              </ul>
+            </div>
+            <div class="info-card blindspot-card">
+              <div class="card-label"><span>Cara opuesta (Punto Ciego)</span></div>
+              <p class="card-text" style="margin-bottom:8px">
+                CARAS VINCULADAS: 3 · CARA OPUESTA: <strong>[Cara ${v.oppositeFace}]</strong>
+              </p>
+              <button type="button" class="link-chip" data-jump-type="face" data-jump-id="${v.oppositeFace}">
+                <span class="chip-swatch" style="background:${oppFace.color}"></span>
+                Cara ${v.oppositeFace} · ${oppFace.shortLabel}
+              </button>
+            </div>
+            <div class="info-card">
+              <div class="card-label">Aristas incidentes</div>
+              <div class="links-grid">
+                ${v.incidentEdges
+                  .map((eid) => {
+                    const e = EDGES[eid];
+                    return `
+                      <button type="button" class="link-chip" data-jump-type="edge" data-jump-id="${eid}">
+                        <span class="chip-swatch" style="background:${e.color}"></span>
+                        ${eid} · ${e.title}
+                      </button>`;
+                  })
+                  .join("")}
+              </div>
+            </div>
+          `;
+        } else if (type === "edge") {
+          const e = EDGES[id];
+          const va = VERTICES[e.a];
+          const vb = VERTICES[e.b];
+          inspectorBody.innerHTML = `
+            <div class="badge-row">
+              <span class="code-badge" style="color:${e.color}">${e.code}</span>
+              <span class="meta-badge">${e.a} ↔ ${e.b}</span>
+              ${e.highlightTag ? `<span class="meta-badge critical">${e.highlightTag}</span>` : ""}
+            </div>
+            <h2 class="detail-title">${e.title}</h2>
+            <p class="detail-subtitle">Vector directo 1:1 con doble lectura contextual</p>
+            <div class="info-card">
+              <div class="card-label">Descripción directa</div>
+              <p class="card-text">${e.directDescription}</p>
+              <div class="links-grid" style="margin-top:10px">
+                <button type="button" class="link-chip" data-jump-type="vertex" data-jump-id="${va.id}">
+                  <span class="chip-swatch" style="background:${va.color}"></span>
+                  ${va.id} · ${va.shortLabel}
+                </button>
+                <button type="button" class="link-chip" data-jump-type="vertex" data-jump-id="${vb.id}">
+                  <span class="chip-swatch" style="background:${vb.color}"></span>
+                  ${vb.id} · ${vb.shortLabel}
+                </button>
+              </div>
+            </div>
+            <div class="card-label" style="margin:14px 0 8px">Cómo muta según la cara que cierra el triángulo</div>
+            ${e.faces
+              .map((ef) => {
+                const f = FACES[ef.faceId];
+                const closedV = VERTICES[ef.closedBy];
+                return `
+                  <div class="dual-card" style="border-left-color:${f.color}">
+                    <div class="dual-card-header">
+                      <button type="button" class="link-chip" data-jump-type="face" data-jump-id="${f.id}">
+                        <span class="chip-swatch" style="background:${f.color}"></span>
+                        Cara ${f.id} · ${f.shortLabel}
+                      </button>
+                      <button type="button" class="link-chip" data-jump-type="vertex" data-jump-id="${closedV.id}">
+                        cerrada por ${closedV.id}
+                      </button>
+                    </div>
+                    <p class="card-text">${ef.reading}</p>
+                  </div>
+                `;
+              })
+              .join("")}
+          `;
+        } else if (type === "face") {
+          const f = FACES[id];
+          const blindV = VERTICES[f.excludedVertex];
+          inspectorBody.innerHTML = `
+            <div class="badge-row">
+              <span class="code-badge" style="color:${f.color}">${f.code}</span>
+              <span class="meta-badge">${f.vertices.join(" - ")}</span>
+              ${f.criticalTag ? `<span class="meta-badge critical">${f.criticalTag}</span>` : ""}
+            </div>
+            <h2 class="detail-title">${f.title}</h2>
+            <p class="detail-subtitle">Plano contextual 2D</p>
+            <div class="info-card">
+              <div class="card-label">Qué ocurre aquí</div>
+              <p class="card-text">${f.whatHappens}</p>
+            </div>
+            <div class="info-card blindspot-card">
+              <div class="card-label"><span>Vértice excluido (Punto Ciego)</span></div>
+              <div style="margin-bottom:8px">
+                <button type="button" class="link-chip" data-jump-type="vertex" data-jump-id="${blindV.id}">
+                  <span class="chip-swatch" style="background:${blindV.color}"></span>
+                  ${blindV.id} ${blindV.title}
+                </button>
+              </div>
+              <p class="card-text">${f.limit2D}</p>
+            </div>
+            <div class="info-card">
+              <div class="card-label">Aristas de este plano</div>
+              <div class="links-grid">
+                ${f.edges
+                  .map((eid) => {
+                    const e = EDGES[eid];
+                    return `
+                      <button type="button" class="link-chip" data-jump-type="edge" data-jump-id="${eid}">
+                        <span class="chip-swatch" style="background:${e.color}"></span>
+                        ${eid} · ${e.title}
+                      </button>`;
+                  })
+                  .join("")}
+              </div>
+            </div>
+          `;
+        }
+
+        // Enlazar chips internos de navegación cruzada
+        inspectorBody.querySelectorAll("[data-jump-type]").forEach((el) => {
+          el.addEventListener("click", () => {
+            selectElement(el.dataset.jumpType, el.dataset.jumpId);
+          });
+        });
+      }
+
+      /* =====================================================================
+         11. BUCLE PRINCIPAL DE ANIMACIÓN
+         ===================================================================== */
+      let lastTime = performance.now();
+      function animate(now) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+        lastTime = now;
+        drawScene(dt);
+        requestAnimationFrame(animate);
+      }
+
+      // Inicializar UI y arrancar motor
+      renderQuickChips();
+      renderInspector();
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
